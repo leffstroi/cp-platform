@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Sparkles, Search, PlusCircle } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { COUNTRIES } from '@/lib/data';
+import { Sparkles, Search, PlusCircle, Plus, UserPlus, Check, Calendar, Shield } from 'lucide-react';
 
 export function NewsView({ news, lang }: any) {
   return (
@@ -15,31 +17,18 @@ export function NewsView({ news, lang }: any) {
         </h1>
         <p className="text-sm text-slate-300 mt-2">
           {lang === 'ru'
-            ? 'Классические задачи, поиск багов (Debug), ускорение решений (TLE -> AC) и встроенный Heatmap.'
-            : 'Classic tasks, Bug Hunting, Code Optimization (TLE -> AC), and built-in Heatmap.'}
+            ? 'Реальный компилятор C++20 и Python 3, рейтинговые контесты, блоги и Codeforces Rating-Based Heatmap.'
+            : 'Real C++20 & Python 3 compiler, rated contests, community blogs, and Rating-Based Heatmap.'}
         </p>
       </div>
 
-      {news.length === 0 ? (
-        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6">
-          <h2 className="text-lg font-bold text-white">
-            {lang === 'ru' ? '🎄 Добро пожаловать на TrackCP!' : '🎄 Welcome to TrackCP!'}
-          </h2>
-          <p className="text-sm text-slate-400 mt-2">
-            {lang === 'ru'
-              ? 'Перейдите во вкладку «Задачи», чтобы открыть встроенную IDE и решить первую задачу!'
-              : 'Go to Problems tab to open the built-in IDE and solve your first task!'}
-          </p>
+      {news.map((item: any) => (
+        <div key={item.id} className="bg-slate-900/95 border border-slate-800 rounded-2xl p-6">
+          <h2 className="text-lg font-bold text-white">{lang === 'ru' ? item.title_ru : item.title_en}</h2>
+          <p className="text-sm text-slate-300 mt-2 leading-relaxed">{lang === 'ru' ? item.content_ru : item.content_en}</p>
+          <div className="text-xs text-slate-500 mt-4">By {item.author_name}</div>
         </div>
-      ) : (
-        news.map((item: any) => (
-          <div key={item.id} className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6">
-            <h2 className="text-lg font-bold text-white">{lang === 'ru' ? item.title_ru : item.title_en}</h2>
-            <p className="text-sm text-slate-300 mt-2 leading-relaxed">{lang === 'ru' ? item.content_ru : item.content_en}</p>
-            <div className="text-xs text-slate-500 mt-4">By {item.author_name}</div>
-          </div>
-        ))
-      )}
+      ))}
     </div>
   );
 }
@@ -60,22 +49,20 @@ export function ProblemsView({ problems, solvedIds, lang, t, onSelect }: any) {
 
   return (
     <div className="space-y-4">
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-wrap gap-3">
+      <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 flex flex-wrap gap-3">
         <select value={diffFilter} onChange={(e) => setDiffFilter(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
           <option value="ALL">{t.allDifficulties}</option>
           <option value="EASY">800 - 1000 (Easy)</option>
           <option value="MEDIUM">1100 - 1400 (Medium)</option>
           <option value="HARD">1500+ (Hard)</option>
         </select>
-
         <select value={styleFilter} onChange={(e) => setStyleFilter(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
           <option value="ALL">{t.allStyles}</option>
-          <option value="classic">Classic (ICPC/IOI)</option>
+          <option value="classic">Classic</option>
           <option value="debug">Debug</option>
           <option value="optimize">Optimize</option>
           <option value="constructive">Constructive</option>
         </select>
-
         <select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
           <option value="ALL">{t.allTags}</option>
           <option value="math">math</option>
@@ -93,7 +80,7 @@ export function ProblemsView({ problems, solvedIds, lang, t, onSelect }: any) {
             <div
               key={p.id}
               onClick={() => onSelect(p)}
-              className={'p-4 rounded-xl border border-slate-800 flex items-center justify-between gap-4 cursor-pointer transition hover:border-cyan-500/50 ' + (isSolved ? 'bg-emerald-950/20' : 'bg-slate-900/90')}
+              className={'p-4 rounded-xl border border-slate-800 flex items-center justify-between gap-4 cursor-pointer transition hover:border-cyan-500/50 ' + (isSolved ? 'bg-emerald-950/25' : 'bg-slate-900/95')}
             >
               <div>
                 <div className="flex items-center gap-2">
@@ -107,7 +94,6 @@ export function ProblemsView({ problems, solvedIds, lang, t, onSelect }: any) {
                   ))}
                 </div>
               </div>
-
               <div className="flex items-center gap-4 shrink-0">
                 <span className="font-mono font-bold text-amber-400 text-sm">{p.difficulty}</span>
                 <span className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600/20 text-cyan-300 border border-cyan-500/30">
@@ -122,7 +108,7 @@ export function ProblemsView({ problems, solvedIds, lang, t, onSelect }: any) {
   );
 }
 
-export function RatingView({ users, lang, t }: any) {
+export function RatingView({ users, friendsIds, session, onToggleFriend, onInspectUser, t }: any) {
   const [countryFilter, setCountryFilter] = useState('ALL');
   const [query, setQuery] = useState('');
 
@@ -134,63 +120,139 @@ export function RatingView({ users, lang, t }: any) {
 
   return (
     <div className="space-y-4">
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center gap-3">
+      <div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.searchUser}
-            className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none"
-          />
+          <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.searchUser} className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none" />
         </div>
         <select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200">
-          <option value="ALL">🌍 All Countries</option>
-          <option value="KG">🇰🇬 Kyrgyzstan (KG)</option>
-          <option value="KZ">🇰🇿 Kazakhstan (KZ)</option>
-          <option value="RU">🇷🇺 Russia (RU)</option>
-          <option value="UZ">🇺🇿 Uzbekistan (UZ)</option>
+          <option value="ALL">🌍 Все страны</option>
+          {Object.entries(COUNTRIES).map(([code, label]) => (
+            <option key={code} value={code}>{label}</option>
+          ))}
         </select>
       </div>
 
-      <div className="bg-slate-900/90 border border-slate-800 rounded-2xl divide-y divide-slate-800/60">
-        {filtered.map((u: any, i: number) => (
-          <div key={u.id} className="p-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-xs text-slate-500 w-6">#{i + 1}</span>
-              <div>
-                <div className="font-bold text-cyan-300 text-sm">{u.username}</div>
-                <div className="text-xs text-slate-400">{u.country} {u.institution ? '• ' + u.institution : ''}</div>
+      <div className="bg-slate-900/95 border border-slate-800 rounded-2xl divide-y divide-slate-800/60">
+        {filtered.map((u: any, i: number) => {
+          const isFriend = friendsIds.includes(u.id);
+          return (
+            <div key={u.id} className="p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-xs text-slate-500 w-6">#{i + 1}</span>
+                <div>
+                  <button onClick={() => onInspectUser && onInspectUser(u)} className="font-bold text-cyan-300 hover:underline text-sm">
+                    {u.username}
+                  </button>
+                  <div className="text-xs text-slate-400">
+                    {COUNTRIES[u.country] || u.country} {u.institution ? '• Учебное заведение: ' + u.institution : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {session?.user && session.user.id !== u.id && (
+                  <button
+                    onClick={() => onToggleFriend(u.id)}
+                    className={'flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ' + (isFriend ? 'bg-emerald-950 border-emerald-600 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white')}
+                  >
+                    {isFriend ? <Check className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
+                    {isFriend ? 'В друзьях' : 'В друзья'}
+                  </button>
+                )}
+                <div className="font-mono font-bold text-amber-400 text-sm">{u.rating || 'Unrated'}</div>
               </div>
             </div>
-            <div className="font-mono font-bold text-amber-400">{u.rating}</div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
 }
 
-export function AdminView({ onCreate, lang, t }: any) {
-  const [title, setTitle] = useState('');
-  const [diff, setDiff] = useState(1000);
-  const [style, setStyle] = useState('classic');
-  const [tags, setTags] = useState('math, greedy');
-  const [statement, setStatement] = useState('');
-  const [sampleIn, setSampleIn] = useState('');
-  const [sampleOut, setSampleOut] = useState('');
+export function AdminView({ problems, users, profile, onCreateProblem, onRefresh }: any) {
+  const [adminTab, setAdminTab] = useState<'problem' | 'contest' | 'mods'>('problem');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-onCreate({ title, diff, style, tags, statement, sampleIn, sampleOut });
+// Поля новой задачи с динамическим списком примеров (+ Добавить еще пример)
+const [title, setTitle] = useState('');
+const [diff, setDiff] = useState(1000);
+const [style, setStyle] = useState('classic');
+const [tags, setTags] = useState('math, greedy');
+const [statement, setStatement] = useState('');
+const [samples, setSamples] = useState([{ input: '', output: '' }]);
+// Поля нового контеста
+const [cTitle, setCTitle] = useState('');
+const [cDiv, setCDiv] = useState('Div. 2');
+const [cOrg, setCOrg] = useState(profile?.username || 'TrackCP Team');
+const [cStart, setCStart] = useState('');
+const [cDur, setCDur] = useState(120);
+const [selectedProbIds, setSelectedProbIds] = useState<number[]>([]);
+const addSampleRow = () => setSamples([...samples, { input: '', output: '' }]);
+const updateSample = (idx: number, field: 'input' | 'output', val: string) => {
+const copy = [...samples];
+copy[idx][field] = val;
+setSamples(copy);
+};
+const handleProblemSubmit = (e: React.FormEvent) => {
+e.preventDefault();
+onCreateProblem({ title, diff, style, tags, statement, samples });
 setTitle('');
 setStatement('');
+setSamples([{ input: '', output: '' }]);
 };
+async function handleContestSubmit(e: React.FormEvent) {
+e.preventDefault();
+if (!cStart) return alert('Выберите дату и время старта!');
+const startIso = new Date(cStart).toISOString();
+const endIso = new Date(new Date(cStart).getTime() + Number(cDur) * 60000).toISOString();
+const { data, error } = await supabase.from('contests').insert({
+title: cTitle,
+division: cDiv,
+organizer: cOrg,
+start_time: startIso,
+end_time: endIso,
+duration_minutes: Number(cDur),
+created_by: profile?.id,
+}).select().single();
+if (!error && data) {
+for (let i = 0; i < selectedProbIds.length; i++) {
+await supabase.from('contest_problems').insert({
+contest_id: data.id,
+problem_id: selectedProbIds[i],
+problem_index: String.fromCharCode(65 + i),
+});
+}
+setCTitle('');
+setSelectedProbIds([]);
+alert('Контест успешно создан!');
+onRefresh && onRefresh();
+} else {
+alert(error?.message || 'Ошибка');
+}
+}
+async function handleRoleChange(userId: string, newRole: string) {
+await supabase.from('profiles').update({ role: newRole }).eq('id', userId);
+onRefresh && onRefresh();
+}
 return (
-<form onSubmit={handleSubmit} className="bg-slate-900/90 border border-amber-500/30 rounded-2xl p-6 space-y-4">
-<h2 className="text-xl font-bold text-amber-300 flex items-center gap-2">
-<PlusCircle className="w-5 h-5" /> {t.addProblemTitle}
+<div className="space-y-4">
+<div className="flex gap-2 bg-slate-900/95 border border-slate-800 p-2 rounded-xl">
+<button onClick={() => setAdminTab('problem')} className={'px-4 py-2 rounded-lg text-xs font-bold ' + (adminTab === 'problem' ? 'bg-amber-600 text-white' : 'text-slate-300')}>
++ Создать задачу
+</button>
+<button onClick={() => setAdminTab('contest')} className={'px-4 py-2 rounded-lg text-xs font-bold ' + (adminTab === 'contest' ? 'bg-amber-600 text-white' : 'text-slate-300')}>
++ Создать контест
+</button>
+{profile?.role === 'admin' && (
+<button onClick={() => setAdminTab('mods')} className={'px-4 py-2 rounded-lg text-xs font-bold ' + (adminTab === 'mods' ? 'bg-amber-600 text-white' : 'text-slate-300')}>
+Управление модераторами
+</button>
+)}
+</div>
+{adminTab === 'problem' && (
+<form onSubmit={handleProblemSubmit} className="bg-slate-900/95 border border-amber-500/30 rounded-2xl p-6 space-y-4">
+<h2 className="text-lg font-bold text-amber-300 flex items-center gap-2">
+<PlusCircle className="w-5 h-5" /> Новая задача
 </h2>
 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Название задачи" className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
@@ -204,13 +266,89 @@ return (
 </div>
 <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Теги через запятую" className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
 <textarea required rows={4} value={statement} onChange={(e) => setStatement(e.target.value)} placeholder="Условие задачи..." className="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-sm text-white" />
-<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-<textarea rows={2} value={sampleIn} onChange={(e) => setSampleIn(e.target.value)} placeholder="Пример ввода" className="bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-white" />
-<textarea rows={2} value={sampleOut} onChange={(e) => setSampleOut(e.target.value)} placeholder="Пример вывода" className="bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-white" />
+<div className="space-y-3">
+<div className="flex items-center justify-between">
+<span className="text-xs font-bold text-slate-300">Примеры и тесты ({samples.length})</span>
+<button type="button" onClick={addSampleRow} className="flex items-center gap-1 px-3 py-1 rounded-lg bg-cyan-600/20 text-cyan-300 border border-cyan-500/40 text-xs font-bold hover:bg-cyan-600 hover:text-white">
+<Plus className="w-3.5 h-3.5" /> Добавить еще пример
+</button>
+</div>
+{samples.map((s, idx) => (
+<div key={idx} className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+<textarea required rows={2} value={s.input} onChange={(e) => updateSample(idx, 'input', e.target.value)} placeholder={'Ввод примера #' + (idx + 1)} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs font-mono text-white" />
+<textarea required rows={2} value={s.output} onChange={(e) => updateSample(idx, 'output', e.target.value)} placeholder={'Вывод примера #' + (idx + 1)} className="bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs font-mono text-white" />
+</div>
+))}
 </div>
 <button type="submit" className="px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 font-bold text-sm text-white">
-{lang === 'ru' ? 'Опубликовать задачу' : 'Publish Problem'}
+Опубликовать задачу
 </button>
 </form>
+)}
+{adminTab === 'contest' && (
+<form onSubmit={handleContestSubmit} className="bg-slate-900/95 border border-cyan-500/30 rounded-2xl p-6 space-y-4">
+<h2 className="text-lg font-bold text-cyan-300 flex items-center gap-2">
+<Calendar className="w-5 h-5" /> Создать новый контест
+</h2>
+<div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+<input required value={cTitle} onChange={(e) => setCTitle(e.target.value)} placeholder="Название (напр. TrackCP Round #2)" className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+<input value={cDiv} onChange={(e) => setCDiv(e.target.value)} placeholder="Дивизион (Div. 2 / Div. 3)" className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+<input value={cOrg} onChange={(e) => setCOrg(e.target.value)} placeholder="Организатор" className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+</div>
+<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div>
+<label className="text-xs text-slate-400 block mb-1">Дата и время начала</label>
+<input required type="datetime-local" value={cStart} onChange={(e) => setCStart(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+</div>
+<div>
+<label className="text-xs text-slate-400 block mb-1">Длительность (в минутах)</label>
+<input type="number" value={cDur} onChange={(e) => setCDur(Number(e.target.value))} className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+</div>
+</div>
+<div className="space-y-2">
+<div className="text-xs font-bold text-slate-300">Выберите задачи для контеста (по порядку A, B, C...):</div>
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 bg-slate-950 rounded-xl border border-slate-800">
+{problems.map((p: any) => {
+const checked = selectedProbIds.includes(p.id);
+return (
+<label key={p.id} className="flex items-center gap-2 text-xs text-slate-300 p-1.5 rounded hover:bg-slate-900 cursor-pointer">
+<input
+type="checkbox"
+checked={checked}
+onChange={() => setSelectedProbIds(checked ? selectedProbIds.filter((id) => id !== p.id) : [...selectedProbIds, p.id])}
+/>
+<span>#{p.id} {p.title} ({p.difficulty})</span>
+</label>
+);
+})}
+</div>
+</div>
+<button type="submit" className="px-6 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 font-bold text-sm text-white">
+Запланировать контест
+</button>
+</form>
+)}
+{adminTab === 'mods' && profile?.role === 'admin' && (
+<div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-6 space-y-3">
+<h2 className="text-lg font-bold text-white flex items-center gap-2">
+<Shield className="w-5 h-5 text-amber-400" /> Назначение модераторов
+</h2>
+{users.map((u: any) => (
+<div key={u.id} className="flex items-center justify-between py-2 border-b border-slate-800/60 text-xs">
+<span className="font-bold text-white">{u.username}</span>
+<select
+value={u.role}
+onChange={(e) => handleRoleChange(u.id, e.target.value)}
+className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-white"
+>
+<option value="user">user</option>
+<option value="moderator">moderator</option>
+<option value="admin">admin</option>
+</select>
+</div>
+))}
+</div>
+)}
+</div>
 );
 }

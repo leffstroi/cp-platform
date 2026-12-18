@@ -4,10 +4,13 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { TRANSLATIONS, STARTER_PROBLEMS } from '@/lib/data';
 import Navbar from '@/components/Navbar';
+import WinterBackdrop from '@/components/WinterBackdrop';
 import { NewsView, ProblemsView, RatingView, AdminView } from '@/components/MainViews';
+import ContestsView from '@/components/ContestsView';
+import { BlogsView, StatusView } from '@/components/CommunityViews';
 import ProblemSolver from '@/components/ProblemSolver';
 import UserProfile from '@/components/UserProfile';
-import { Trophy, Snowflake, CheckCircle2 } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 
 export default function Home() {
   const [lang, setLang] = useState<'ru' | 'en'>('ru');
@@ -15,6 +18,11 @@ export default function Home() {
 
   const [tab, setTab] = useState('news');
   const [activeProblem, setActiveProblem] = useState<any | null>(null);
+  const [activeContest, setActiveContest] = useState<any | null>(null);
+  const [inspectedUser, setInspectedUser] = useState<any | null>(null);
+  const [inspectedSolved, setInspectedSolved] = useState<any[]>([]);
+  const [inspectedHistory, setInspectedHistory] = useState<any[]>([]);
+
   const [session, setSession] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
 
@@ -27,18 +35,14 @@ export default function Home() {
   const [authError, setAuthError] = useState('');
 
   const [news, setNews] = useState<any[]>([]);
+  const [posts, setPosts] = useState<any[]>([]);
   const [problems, setProblems] = useState<any[]>(STARTER_PROBLEMS);
+  const [contests, setContests] = useState<any[]>([]);
+  const [submissions, setSubmissions] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
+  const [friendsIds, setFriendsIds] = useState<string[]>([]);
   const [solvedList, setSolvedList] = useState<any[]>([]);
-  const [isRegisteredContest, setIsRegisteredContest] = useState(false);
-
-  // 25 снежинок по всему экрану
-  const snowflakes = Array.from({ length: 25 }, (_, i) => ({
-    id: i,
-    left: ((i * 37) % 96) + 2 + '%',
-    top: ((i * 53) % 90) + 5 + '%',
-    size: i % 3 === 0 ? 'w-6 h-6' : 'w-4 h-4',
-  }));
+  const [ratingHistory, setRatingHistory] = useState<any[]>([]);
 
   useEffect(() => {
     initApp();
@@ -48,13 +52,14 @@ export default function Home() {
     const { data: { session } } = await supabase.auth.getSession();
     setSession(session);
     if (session?.user) {
-      loadUserProfile(session.user.id);
-      loadUserSolved(session.user.id);
-      checkContestReg(session.user.id);
+      loadUserData(session.user.id);
     }
 
     const { data: newsData } = await supabase.from('news').select('*').order('created_at', { ascending: false });
-    if (newsData && newsData.length > 0) setNews(newsData);
+    if (newsData) setNews(newsData);
+
+    const { data: postsData } = await supabase.from('posts').select('*').order('created_at', { ascending: false });
+    if (postsData) setPosts(postsData);
 
     const { data: dbProblems } = await supabase.from('problems').select('*').eq('is_public', true);
     if (dbProblems && dbProblems.length > 0) {
@@ -65,54 +70,112 @@ export default function Home() {
         style: p.style,
         tags: p.tags || [],
         statement: p.statement || p.statement_md,
-        sampleInput: '1 2',
-        sampleOutput: '3',
+        samples: p.samples && p.samples.length > 0 ? p.samples : [{ input: '1 2', output: '3' }],
+        hiddenTests: p.hidden_tests && p.hidden_tests.length > 0 ? p.hidden_tests : p.samples,
         starterCode: p.starter_code || STARTER_PROBLEMS[0].starterCode,
       }));
       setProblems([...STARTER_PROBLEMS, ...formatted]);
     }
 
+    const { data: cData } = await supabase.from('contests').select('*').order('start_time', { ascending: false });
+    if (cData) setContests(cData);
+
+    const { data: sData } = await supabase.from('submissions').select('*').order('created_at', { ascending: false }).limit(50);
+    if (sData) setSubmissions(sData);
+
     const { data: profs } = await supabase.from('profiles').select('*').order('rating', { ascending: false });
     if (profs) setUsers(profs);
   }
 
-  async function loadUserProfile(userId: string) {
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).single();
-    if (data) setProfile(data);
+  async function loadUserData(userId: string) {
+    const { data: prof } = await supabase.from('profiles').select('*').eq('id', userId).single();
+    if (prof) setProfile(prof);
+
+    const { data: solved } = await supabase.from('user_solved').select('*').eq('user_id', userId);
+    if (solved) setSolvedList(solved);
+
+    const { data: hist } = await supabase.from('rating_history').select('*').eq('user_id', userId).order('recorded_at');
+    if (hist) setRatingHistory(hist);
+
+    const { data: fr } = await supabase.from('user_friends').select('friend_id').eq('user_id', userId);
+    if (fr) setFriendsIds(fr.map((f: any) => f.friend_id));
   }
 
-  async function loadUserSolved(userId: string) {
-    const { data } = await supabase.from('user_solved').select('*').eq('user_id', userId);
-    if (data) setSolvedList(data);
+  async function handleInspectUser(u: any) {
+    setInspectedUser(u);
+    const { data: solved } = await supabase.from('user_solved').select('*').eq('user_id', u.id);
+    setInspectedSolved(solved || []);
+    const { data: hist } = await supabase.from('rating_history').select('*').eq('user_id', u.id).order('recorded_at');
+    setInspectedHistory(hist || []);
+    setTab('inspect');
   }
 
-  async function checkContestReg(userId: string) {
-    const { data } = await supabase.from('contest_registrations').select('*').eq('user_id', userId).eq('contest_id', 1).single();
-    if (data) setIsRegisteredContest(true);
+  async function handleToggleFriend(friendId: string) {
+    if (!session?.user) return;
+    if (friendsIds.includes(friendId)) {
+      await supabase.from('user_friends').delete().eq('user_id', session.user.id).eq('friend_id', friendId);
+      setFriendsIds(friendsIds.filter((id) => id !== friendId));
+    } else {
+      await supabase.from('user_friends').insert({ user_id: session.user.id, friend_id: friendId });
+      setFriendsIds([...friendsIds, friendId]);
+    }
   }
 
-  async function handleRegisterContest() {
-    if (!session?.user) return setShowAuth(true);
-    const { error } = await supabase.from('contest_registrations').insert({ contest_id: 1, user_id: session.user.id });
-    if (!error) setIsRegisteredContest(true);
-  }
-
-  async function handleProblemSolved(problemId: number) {
-    const prob = problems.find((p) => p.id === problemId);
-    if (!prob) return;
-    const today = new Date().toISOString().split('T')[0];
-    const newItem = { problem_id: prob.id, problem_title: prob.title, difficulty: prob.difficulty, solved_date: today };
-
-    setSolvedList((prev) => (prev.some((x) => x.problem_id === problemId) ? prev : [...prev, newItem]));
+  async function handleSubmissionResult({ problem, language, code, verdict, timeMs, contestInfo }: any) {
+    const contestMinute = contestInfo
+      ? Math.max(0, Math.floor((Date.now() - new Date(contestInfo.start_time).getTime()) / 60000))
+      : null;
 
     if (session?.user) {
-      await supabase.from('user_solved').upsert({
+      await supabase.from('submissions').insert({
         user_id: session.user.id,
-        problem_id: prob.id,
-        problem_title: prob.title,
-        difficulty: prob.difficulty,
-        solved_date: today,
-      }, { onConflict: 'user_id,problem_id' });
+        username: profile?.username || 'Coder',
+        problem_id: problem.id,
+        problem_title: problem.title,
+        contest_id: contestInfo ? contestInfo.id : null,
+        contest_minute: contestMinute,
+        language,
+        source_code: code,
+        verdict,
+        execution_time_ms: timeMs,
+      });
+
+      if (verdict === 'AC') {
+        const today = new Date().toISOString().split('T')[0];
+        await supabase.from('user_solved').upsert({
+          user_id: session.user.id,
+          problem_id: problem.id,
+          problem_title: problem.title,
+          difficulty: problem.difficulty,
+          solved_date: today,
+        }, { onConflict: 'user_id,problem_id' });
+        loadUserData(session.user.id);
+      }
+      initApp();
+    }
+  }
+
+  async function handleCreateProblem(form: any) {
+    const slug = form.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now();
+    const tagsArray = form.tags.split(',').map((s: string) => s.trim()).filter(Boolean);
+    const { error } = await supabase.from('problems').insert({
+      slug,
+      title: form.title,
+      difficulty: Number(form.diff),
+      style: form.style,
+      tags: tagsArray,
+      statement: form.statement,
+      samples: form.samples,
+      hidden_tests: form.samples,
+      is_public: true,
+      author_id: profile?.id,
+    });
+    if (!error) {
+      alert('Задача опубликована!');
+      initApp();
+      setTab('problems');
+    } else {
+      alert(error.message);
     }
   }
 
@@ -127,79 +190,28 @@ export default function Home() {
       });
       if (error) return setAuthError(error.message);
       if (data.user) {
-        await supabase.from('profiles').update({ institution, country: 'KG' }).eq('id', data.user.id);
+        await supabase.from('profiles').update({ institution, country: 'KG', rating: 0 }).eq('id', data.user.id);
         setSession(data.session);
-        loadUserProfile(data.user.id);
+        loadUserData(data.user.id);
         setShowAuth(false);
       }
     } else {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) return setAuthError(error.message);
       setSession(data.session);
-      if (data.user) {
-        loadUserProfile(data.user.id);
-        loadUserSolved(data.user.id);
-        checkContestReg(data.user.id);
-      }
+      if (data.user) loadUserData(data.user.id);
       setShowAuth(false);
-    }
-  }
-
-  async function handleCreateProblem(form: any) {
-    const slug = form.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now();
-    const tagsArray = form.tags.split(',').map((s: string) => s.trim()).filter(Boolean);
-    const { data, error } = await supabase
-      .from('problems')
-      .insert({
-        slug,
-        title: form.title,
-        difficulty: Number(form.diff),
-        style: form.style,
-        tags: tagsArray,
-        statement: form.statement,
-        is_public: true,
-        author_id: profile?.id,
-      })
-      .select()
-      .single();
-
-    if (!error && data) {
-      setProblems((prev) => [
-        ...prev,
-        {
-          id: data.id,
-          title: data.title,
-          difficulty: data.difficulty,
-          style: data.style,
-          tags: data.tags,
-          statement: form.statement,
-          sampleInput: form.sampleIn,
-          sampleOutput: form.sampleOut,
-          starterCode: STARTER_PROBLEMS[0].starterCode,
-        },
-      ]);
-      setTab('problems');
-    } else {
-      alert(error?.message || 'Error');
     }
   }
 
   const isModOrAdmin = profile?.role === 'admin' || profile?.role === 'moderator';
   const solvedIds = solvedList.map((x) => x.problem_id);
+  const upcomingContest = contests.find((c) => new Date(c.end_time).getTime() > Date.now());
 
   return (
     <div className="min-h-screen bg-[#070b14] text-slate-100 relative overflow-x-hidden">
       <div className="h-1.5 w-full bg-gradient-to-r from-red-500 via-amber-400 via-emerald-400 via-cyan-400 to-purple-500 animate-pulse" />
-
-      <div className="pointer-events-none fixed inset-0 overflow-hidden opacity-25 z-0">
-        {snowflakes.map((s) => (
-          <Snowflake
-            key={s.id}
-            style={{ left: s.left, top: s.top }}
-            className={s.size + ' text-cyan-200 absolute animate-pulse'}
-          />
-        ))}
-      </div>
+      <WinterBackdrop />
 
       <Navbar
         lang={lang}
@@ -216,84 +228,95 @@ export default function Home() {
       />
 
       <main className="max-w-[1600px] mx-auto px-6 py-6 relative z-10">
-        {activeProblem ? (
-          <ProblemSolver
-            problem={activeProblem}
-            lang={lang}
-            t={t}
-            onBack={() => setActiveProblem(null)}
-            onSolved={handleProblemSolved}
-          />
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-9 space-y-6">
-              {tab === 'news' && <NewsView news={news} lang={lang} />}
-              {tab === 'problems' && <ProblemsView problems={problems} solvedIds={solvedIds} lang={lang} t={t} onSelect={setActiveProblem} />}
-              {(tab === 'rating' || tab === 'friends') && <RatingView users={users} lang={lang} t={t} />}
-              {tab === 'profile' && (
-                <UserProfile
-                  profile={profile}
-                  solvedList={solvedList}
-                  lang={lang}
-                  t={t}
-                  onProfileUpdated={(updated: any) => setProfile(updated)}
-                  onOpenProblem={(pid: number) => {
-                    const found = problems.find((p) => p.id === pid);
-                    if (found) setActiveProblem(found);
-                  }}
-                />
-              )}
-              {tab === 'admin' && isModOrAdmin && <AdminView onCreate={handleCreateProblem} lang={lang} t={t} />}
-              {tab === 'contests' && (
-<div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
-<div>
-<span className="text-xs font-bold text-emerald-400 uppercase">Rated Round #1</span>
-<h2 className="text-xl font-bold text-white mt-1">TrackCP New Year Cup 2027 (Div. 2 + Div. 3)</h2>
-<p className="text-xs text-slate-400 mt-1">31.12.2026 • 18:00 (UTC+6) • 2 hours</p>
-</div>
-<div className="flex gap-3">
-{isRegisteredContest ? (
-<span className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-950 border border-emerald-500/40 text-sm font-bold text-emerald-300">
-<CheckCircle2 className="w-4 h-4" /> {lang === 'ru' ? 'Вы зарегистрированы' : 'Registered'}
-</span>
+{activeProblem ? (
+<ProblemSolver
+problem={activeProblem}
+contestInfo={activeContest}
+lang={lang}
+t={t}
+onBack={() => { setActiveProblem(null); setActiveContest(null); }}
+onSubmissionResult={handleSubmissionResult}
+/>
 ) : (
-<button onClick={handleRegisterContest} className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-sm font-bold text-white">
-{lang === 'ru' ? 'Зарегистрироваться' : 'Register Now'}
-</button>
+<div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+<div className="lg:col-span-9 space-y-6">
+{tab === 'news' && <NewsView news={news} lang={lang} />}
+{tab === 'blogs' && <BlogsView posts={posts} session={session} profile={profile} onRefresh={initApp} />}
+{tab === 'problems' && <ProblemsView problems={problems} solvedIds={solvedIds} lang={lang} t={t} onSelect={(p: any) => { setActiveContest(null); setActiveProblem(p); }} />}
+{tab === 'contests' && (
+<ContestsView
+contests={contests}
+problems={problems}
+users={users}
+friendsIds={friendsIds}
+session={session}
+profile={profile}
+isModOrAdmin={isModOrAdmin}
+lang={lang}
+onSolveContestProblem={(p: any, c: any) => { setActiveContest(c); setActiveProblem(p); }}
+onRefresh={initApp}
+/>
 )}
-<button onClick={() => setTab('problems')} className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold text-white">
-{lang === 'ru' ? 'Архив задач' : 'Practice'}
-</button>
-</div>
-</div>
+{tab === 'status' && <StatusView submissions={submissions} session={session} isModOrAdmin={isModOrAdmin} />}
+{(tab === 'rating' || tab === 'friends') && (
+<RatingView
+users={tab === 'friends' ? users.filter((u) => friendsIds.includes(u.id)) : users}
+friendsIds={friendsIds}
+session={session}
+onToggleFriend={handleToggleFriend}
+onInspectUser={handleInspectUser}
+t={t}
+/>
+)}
+{tab === 'profile' && (
+<UserProfile
+profile={profile}
+solvedList={solvedList}
+ratingHistory={ratingHistory}
+lang={lang}
+t={t}
+onProfileUpdated={(updated: any) => setProfile(updated)}
+onOpenProblem={(pid: number) => {
+const found = problems.find((p) => p.id === pid);
+if (found) setActiveProblem(found);
+}}
+/>
+)}
+{tab === 'inspect' && inspectedUser && (
+<UserProfile
+profile={inspectedUser}
+solvedList={inspectedSolved}
+ratingHistory={inspectedHistory}
+lang={lang}
+t={t}
+onOpenProblem={(pid: number) => {
+const found = problems.find((p) => p.id === pid);
+if (found) setActiveProblem(found);
+}}
+/>
+)}
+{tab === 'admin' && isModOrAdmin && (
+<AdminView problems={problems} users={users} profile={profile} onCreateProblem={handleCreateProblem} onRefresh={initApp} />
 )}
 </div>
 <aside className="lg:col-span-3 space-y-6">
-<div
-onClick={() => setTab('contests')}
-className="bg-slate-900/90 border border-slate-800 hover:border-cyan-500/50 rounded-2xl p-5 space-y-3 cursor-pointer transition"
->
-<div className="flex items-center justify-between">
-<span className="text-xs font-bold uppercase text-cyan-400">{t.upcomingContest}</span>
-{isRegisteredContest && <span className="text-[11px] text-emerald-400 font-bold">✓ Reg</span>}
+<div onClick={() => setTab('contests')} className="bg-slate-900/95 border border-slate-800 hover:border-cyan-500/50 rounded-2xl p-5 space-y-2 cursor-pointer transition">
+<div className="text-xs font-bold uppercase text-cyan-400">{t.upcomingContest}</div>
+{upcomingContest ? (
+<>
+<div className="font-bold text-white text-sm">{upcomingContest.title}</div>
+<div className="text-xs text-slate-400">{new Date(upcomingContest.start_time).toLocaleString()}</div>
+</>
+) : (
+<div className="text-xs text-slate-500">Нет запланированных раундов</div>
+)}
 </div>
-<div className="font-bold text-white text-sm">TrackCP New Year Cup 2027</div>
-<div className="text-xs text-slate-400">31.12.2026 • 18:00 (UTC+6)</div>
-<button
-onClick={(e) => { e.stopPropagation(); handleRegisterContest(); }}
-className="w-full py-2 rounded-lg bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/30 text-xs font-bold transition"
->
-{isRegisteredContest
-? (lang === 'ru' ? 'Вы участвуете ✓' : 'Registered ✓')
-: (lang === 'ru' ? 'Зарегистрироваться →' : 'Register →')}
-</button>
-</div>
-<div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-3">
+<div className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 space-y-3">
 <div className="text-xs font-bold uppercase text-amber-400 flex items-center gap-1.5">
 <Trophy className="w-4 h-4" /> {t.topUsers}
 </div>
 {users.slice(0, 5).map((u, idx) => (
-<div key={u.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-800/60 last:border-0">
+<div key={u.id} onClick={() => handleInspectUser(u)} className="flex items-center justify-between text-xs py-1 border-b border-slate-800/60 last:border-0 cursor-pointer hover:text-cyan-300">
 <span className="text-slate-300">{idx + 1}. {u.username}</span>
 <span className="font-mono font-bold text-amber-400">{u.rating || 'Unrated'}</span>
 </div>
@@ -315,7 +338,7 @@ className="w-full py-2 rounded-lg bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300
 {authMode === 'register' && (
 <>
 <input required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Никнейм" className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
-<input value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="Лицей / Школа" className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+<input value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="Учебное заведение (напр. Маариф)" className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
 </>
 )}
 <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />

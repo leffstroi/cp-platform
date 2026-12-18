@@ -1,23 +1,25 @@
 'use client';
 
 import React from 'react';
-import { Trophy, Code2, ShieldAlert, Newspaper, Flame, Users, User, LogOut } from 'lucide-react';
+import { Trophy, Code2, ShieldAlert, Newspaper, Flame, Users, User, LogOut, MessageSquare, Activity } from 'lucide-react';
 
 export default function Navbar({
   lang, setLang, tab, setTab, setActiveProblem, session, profile, isModOrAdmin, t, onLoginClick, onLogout
 }: any) {
   const navItems = [
     { id: 'news', label: t.news, icon: Newspaper },
+    { id: 'blogs', label: t.blogs, icon: MessageSquare },
     { id: 'problems', label: t.problems, icon: Code2 },
     { id: 'contests', label: t.contests, icon: Flame },
+    { id: 'status', label: t.status, icon: Activity },
     { id: 'rating', label: t.rating, icon: Trophy },
     { id: 'friends', label: t.friends, icon: Users },
   ];
 
   return (
     <header className="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur-md sticky top-0 z-30">
-      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-6">
+      <div className="max-w-[1600px] mx-auto px-6 h-16 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-5">
           <button onClick={() => { setActiveProblem(null); setTab('news'); }} className="flex items-center gap-2 text-left">
             <span className="text-2xl font-black tracking-tight bg-gradient-to-r from-white via-cyan-200 to-emerald-300 bg-clip-text text-transparent">
               TrackCP
@@ -27,7 +29,7 @@ export default function Navbar({
             </span>
           </button>
 
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = tab === item.id;
@@ -35,9 +37,9 @@ export default function Navbar({
                 <button
                   key={item.id}
                   onClick={() => { setActiveProblem(null); setTab(item.id); }}
-                  className={'flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition ' + (isActive ? 'bg-cyan-600 text-white' : 'text-slate-300 hover:bg-slate-800')}
+                  className={'flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition ' + (isActive ? 'bg-cyan-600 text-white' : 'text-slate-300 hover:bg-slate-800')}
                 >
-                  <Icon className="w-4 h-4" /> {item.label}
+                  <Icon className="w-3.5 h-3.5" /> {item.label}
                 </button>
               );
             })}
@@ -45,9 +47,9 @@ export default function Navbar({
             {isModOrAdmin && (
               <button
                 onClick={() => { setActiveProblem(null); setTab('admin'); }}
-                className={'flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition ' + (tab === 'admin' ? 'bg-amber-600 text-white' : 'text-amber-400 hover:bg-slate-800')}
+                className={'flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition ' + (tab === 'admin' ? 'bg-amber-600 text-white' : 'text-amber-400 hover:bg-slate-800')}
               >
-                <ShieldAlert className="w-4 h-4" /> {t.modPanel}
+                <ShieldAlert className="w-3.5 h-3.5" /> {t.modPanel}
               </button>
             )}
           </nav>
@@ -55,16 +57,10 @@ export default function Navbar({
 
         <div className="flex items-center gap-3">
           <div className="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-1">
-            <button
-              onClick={() => setLang('ru')}
-              className={'px-2 py-1 rounded-md text-xs font-semibold transition ' + (lang === 'ru' ? 'bg-slate-800 text-white' : 'text-slate-400')}
-            >
+            <button onClick={() => setLang('ru')} className={'px-2 py-1 rounded-md text-xs font-semibold ' + (lang === 'ru' ? 'bg-slate-800 text-white' : 'text-slate-400')}>
               🇷🇺 RU
             </button>
-            <button
-              onClick={() => setLang('en')}
-              className={'px-2 py-1 rounded-md text-xs font-semibold transition ' + (lang === 'en' ? 'bg-slate-800 text-white' : 'text-slate-400')}
-            >
+            <button onClick={() => setLang('en')} className={'px-2 py-1 rounded-md text-xs font-semibold ' + (lang === 'en' ? 'bg-slate-800 text-white' : 'text-slate-400')}>
               🇺🇸 EN
             </button>
           </div>
@@ -73,7 +69,7 @@ export default function Navbar({
             <div className="flex items-center gap-2">
               <button
                 onClick={() => { setActiveProblem(null); setTab('profile'); }}
-                className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-700"
+                className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700"
               >
                 <User className="w-4 h-4 text-cyan-400" />
                 <span>{profile?.username || 'Profile'}</span>
@@ -83,10 +79,7 @@ export default function Navbar({
               </button>
             </div>
           ) : (
-            <button
-              onClick={onLoginClick}
-              className="bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 px-4 py-2 rounded-lg text-sm font-semibold text-white"
-            >
+            <button onClick={onLoginClick} className="bg-gradient-to-r from-cyan-600 to-emerald-600 px-4 py-2 rounded-lg text-xs font-bold text-white">
               {t.login}
             </button>
           )}
